@@ -1,0 +1,35 @@
+[
+  {
+    "id": "rider-1",
+    "name": "Rider A",
+    "phone": "9000002001",
+    "coords": {
+      "lat": 13.038,
+      "lng": 80.237,
+      "cityCode": "MAA"
+    },
+    "online": false
+  },
+  {
+    "id": "rider-2",
+    "name": "Rider B",
+    "phone": "9000002002",
+    "coords": {
+      "lat": 12.983,
+      "lng": 80.22,
+      "cityCode": "MAA"
+    },
+    "online": false
+  },
+  {
+    "id": "rider-3",
+    "name": "Rider C",
+    "phone": "9000002003",
+    "coords": {
+      "lat": 13.0,
+      "lng": 80.25,
+      "cityCode": "MAA"
+    },
+    "online": false
+  }
+]

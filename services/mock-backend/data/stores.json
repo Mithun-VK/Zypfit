@@ -1,0 +1,22 @@
+[
+  {
+    "id": "store-1",
+    "name": "T Nagar Mini Mart",
+    "coords": {
+      "lat": 13.0418,
+      "lng": 80.2337,
+      "cityCode": "MAA"
+    },
+    "cityCode": "MAA"
+  },
+  {
+    "id": "store-2",
+    "name": "Velachery Daily Needs",
+    "coords": {
+      "lat": 12.9792,
+      "lng": 80.2219,
+      "cityCode": "MAA"
+    },
+    "cityCode": "MAA"
+  }
+]

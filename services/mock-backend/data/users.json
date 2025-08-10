@@ -1,0 +1,38 @@
+[
+  {
+    "id": "cust-1",
+    "role": "CUSTOMER",
+    "name": "Customer One",
+    "phone": "9000000001"
+  },
+  {
+    "id": "store-1",
+    "role": "STORE",
+    "name": "T Nagar Mini Mart",
+    "phone": "9000001001"
+  },
+  {
+    "id": "store-2",
+    "role": "STORE",
+    "name": "Velachery Daily Needs",
+    "phone": "9000001002"
+  },
+  {
+    "id": "rider-1",
+    "role": "DELIVERY",
+    "name": "Rider A",
+    "phone": "9000002001"
+  },
+  {
+    "id": "rider-2",
+    "role": "DELIVERY",
+    "name": "Rider B",
+    "phone": "9000002002"
+  },
+  {
+    "id": "rider-3",
+    "role": "DELIVERY",
+    "name": "Rider C",
+    "phone": "9000002003"
+  }
+]

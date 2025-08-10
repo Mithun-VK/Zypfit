@@ -1,0 +1,9 @@
+{
+  "name": "@monorepo/contracts",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "commonjs",
+  "dependencies": {
+    "joi": "17.13.3"
+  }
+}
