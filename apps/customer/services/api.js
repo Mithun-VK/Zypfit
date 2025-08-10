@@ -1,32 +1,49 @@
 // apps/customer/src/services/api.js
-import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Config } from './config';
+import axios from "axios";
+import Constants from "expo-constants";
+
+function deriveUrl() {
+  const extra = Constants?.expoConfig?.extra || Constants?.manifest?.extra;
+  if (extra?.BACKEND_URL) return extra.BACKEND_URL;
+
+  // Derive from Metro host (works in Expo Go): e.g. "192.168.1.6:8081"
+  const hostUri = Constants?.expoConfig?.hostUri || Constants?.manifest?.hostUri;
+  if (hostUri && hostUri.includes(":")) {
+    const ip = hostUri.split(":")[0];
+    return `http://${ip}:5001`;
+  }
+
+  // Fallback: replace with your PC LAN IP if needed
+  return "http://192.168.1.6:5001";
+}
+
+export const BACKEND_URL = deriveUrl();
 
 export const api = axios.create({
-  baseURL: Config.API_BASE_URL,
-  timeout: 15000,
-  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+  baseURL: BACKEND_URL,
+  timeout: 10000,
 });
 
-// Attach token if present
-api.interceptors.request.use(async (config) => {
-  const token = await AsyncStorage.getItem('token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
+// Debug logs so you can see the exact URL
+api.interceptors.request.use((cfg) => {
+  const full = `${cfg.baseURL?.replace(/\/$/, "")}${cfg.url}`;
+  console.log("[API] →", cfg.method?.toUpperCase(), full);
+  return cfg;
 });
-
-// Optional 401 handling (log out / refresh flow hook point)
 api.interceptors.response.use(
   (res) => res,
-  async (error) => {
-    // You can add token refresh here
-    return Promise.reject(error);
+  (err) => {
+    const url = err?.config
+      ? `${err.config.baseURL?.replace(/\/$/, "")}${err.config.url}`
+      : "(no url)";
+    console.warn("[API] ✖", err?.code || err?.message, "for", url);
+    throw err;
   }
 );
 
-// Helpers
-export const post = (url, data, config) => api.post(url, data, config);
+// Simple helpers
 export const get = (url, config) => api.get(url, config);
-export const put = (url, data, config) => api.put(url, data, config);
-export const del = (url, config) => api.delete(url, config);
+export const post = (url, data, config) => api.post(url, data, config);
+export const patch = (url, data, config) => api.patch(url, data, config);
+
+export default api;
