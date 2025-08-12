@@ -1,29 +1,67 @@
 // screens/OtpScreen.js
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, StyleSheet,
   TouchableOpacity, Alert, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 
+const COOLDOWN_SECONDS = 30;
+
 export default function OtpScreen({ route }) {
-  const { phone } = route.params;
+  const { phone, mode = 'login', name } = route.params;
   const [code, setCode] = useState('');
-  const { verifyOtp, checkOrCreateUser, login } = useAuth();
+  const [cooldown, setCooldown] = useState(COOLDOWN_SECONDS);
+  const timerRef = useRef(null);
+
+  const { verifyOtp, checkOrCreateUser, login, sendOtp } = useAuth();
+
+  // start countdown once screen mounts
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      setCooldown((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const canResend = useMemo(() => cooldown === 0, [cooldown]);
 
   const handleVerify = async () => {
     const input = code.trim();
-    if (!input) return Alert.alert('Enter OTP');
+    if (input.length < 6) return Alert.alert('Enter the 6‑digit OTP');
 
     if (!verifyOtp(phone, input)) {
       return Alert.alert('Invalid OTP', 'Please try again.');
     }
 
-    // Auto‑provision or fetch
-    const profile = await checkOrCreateUser(phone);
-    login(profile);
-    // isAuthenticated flips → AppNavigator mounts RootNav
+    // Registration flow → create/fetch using provided name
+    // supports both signatures:
+    //   checkOrCreateUser(phone, nameIfNew)
+    //   checkOrCreateUser(phone, isAdmin=false, name=null)
+    const profile =
+      mode === 'register'
+        ? await (async () => {
+            try {
+              // try (phone, nameIfNew)
+              return await checkOrCreateUser(phone, name);
+            } catch (_) {
+              // fallback to (phone, undefined, name)
+              return await checkOrCreateUser(phone, undefined, name);
+            }
+          })()
+        : await checkOrCreateUser(phone);
+
+    await login(profile); // RootNav will switch to MainTabs
+  };
+
+  const handleResend = () => {
+    if (!canResend) return;
+    sendOtp(phone);
+    Alert.alert('OTP Sent', 'Check your console/terminal for the code.');
+    setCooldown(COOLDOWN_SECONDS);
   };
 
   return (
@@ -32,7 +70,9 @@ export default function OtpScreen({ route }) {
       style={styles.container}
     >
       <Text style={styles.header}>Enter OTP</Text>
-      <Text style={styles.subheader}>Code sent to {phone}</Text>
+      <Text style={styles.subheader}>
+        {mode === 'register' ? 'Finish registration' : 'Login'} — Code sent to {phone}
+      </Text>
 
       <TextInput
         value={code}
@@ -43,9 +83,23 @@ export default function OtpScreen({ route }) {
         style={styles.input}
       />
 
-      <TouchableOpacity style={styles.button} onPress={handleVerify}>
+      <TouchableOpacity style={styles.button} onPress={handleVerify} activeOpacity={0.9}>
         <Text style={styles.buttonText}>Verify & Continue</Text>
       </TouchableOpacity>
+
+      <View style={styles.resendRow}>
+        <Text style={styles.resendText}>Didn’t get it?</Text>
+        <TouchableOpacity
+          onPress={handleResend}
+          disabled={!canResend}
+          style={[styles.resendBtn, !canResend && styles.resendBtnDisabled]}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.resendBtnText}>
+            {canResend ? 'Resend OTP' : `Resend in ${cooldown}s`}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -65,5 +119,10 @@ const styles = StyleSheet.create({
     alignItems:'center', shadowColor:'#0003', shadowOpacity:0.15,
     shadowRadius:7, shadowOffset:{ width:0, height:3 }
   },
-  buttonText:{ color:'#fff', fontSize:17, fontWeight:'700' }
+  buttonText:{ color:'#fff', fontSize:17, fontWeight:'700' },
+  resendRow:{ flexDirection:'row', justifyContent:'center', alignItems:'center', marginTop:18, gap:8 },
+  resendText:{ color:'#666', fontSize:14 },
+  resendBtn:{ paddingHorizontal:8, paddingVertical:4, borderRadius:8, backgroundColor:'#E94560' },
+  resendBtnDisabled:{ backgroundColor:'#E3E3E3' },
+  resendBtnText:{ color:'#fff', fontWeight:'700', fontSize:14 }
 });

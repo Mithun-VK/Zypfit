@@ -3,39 +3,15 @@
     "name": "Zypfit Customer",
     "slug": "zypfit-customer",
     "version": "1.0.0",
-    "scheme": "zypfitcustomer",
-    "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
-    "updates": {
-      "fallbackToCacheTimeout": 0
-    },
-    "assetBundlePatterns": ["**/*"],
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "app.zypfit.customer",
-      "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "We use location to show courier progress and improve ETAs."
-      }
-    },
-    "android": {
-      "package": "app.zypfit.customer",
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
-      },
-      "permissions": []
-    },
-    "web": {
-      "bundler": "metro",
-      "favicon": "./assets/favicon.png"
-    },
     "extra": {
-      "BACKEND_URL": "http://192.168.1.6:5001"
+      "BACKEND_URL": "http://172.20.10.5:5001"
+    },
+    "ios": {
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
+      }
     }
   }
 }

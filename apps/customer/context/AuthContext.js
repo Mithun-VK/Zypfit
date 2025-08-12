@@ -1,54 +1,108 @@
-import React, { createContext, useState, useContext } from 'react';
+// context/AuthContext.js
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const AuthContext = createContext();
+const SESSION_KEY = 'ZYPFIT_SESSION_USER';
+const USERS_DB    = 'ZYPFIT_USERS_DB';
 
-function isAdminNumber(phone) {
-  // Only these phone numbers can register/login as admin (secure this in prod!)
-  return phone === '9999999999' || phone === '9677080327';
-}
+// Allow admin sign-in by phone (lock this down with backend in prod)
+const ADMIN_PHONES = new Set(['9999999999', '9677080327']);
+
+// In-memory OTP (clears on app reload)
+const otpStore = new Map(); // phone -> { code, expiresAt }
+
+const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [isAuthenticated, setAuth] = useState(false);
-  const [otpData, setOtpData] = useState({ phone: null, code: null, isAdmin: false });
+  const [booted, setBooted] = useState(false);
 
-  // Send OTP with admin/user flagr
-  const sendOtp = (phone, isAdmin = false) => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setOtpData({ phone, code, isAdmin });
-    console.log(`🔥 OTP for ${isAdmin ? 'admin' : 'user'} ${phone}: ${code}`);
+  // Session restore
+  useEffect(() => {
+    (async () => {
+      try {
+        const saved = await AsyncStorage.getItem(SESSION_KEY);
+        if (saved) setUser(JSON.parse(saved));
+      } finally {
+        setBooted(true);
+      }
+    })();
+  }, []);
+
+  // --- Local “DB” helpers ---
+  const readUsers = async () => {
+    const raw = await AsyncStorage.getItem(USERS_DB);
+    return raw ? JSON.parse(raw) : [];
+  };
+  const writeUsers = async (arr) => {
+    await AsyncStorage.setItem(USERS_DB, JSON.stringify(arr));
   };
 
-  // Verify OTP
-  const verifyOtp = (phone, input) =>
-    otpData.phone === phone && otpData.code === input;
+  // --- OTP helpers ---
+  const sendOtp = (phone) => {
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = Date.now() + 2 * 60 * 1000; // 2 minutes
+    otpStore.set(phone, { code, expiresAt });
 
-  // Unified user lookup or creation
-  const checkOrCreateUser = async (phone, isAdmin = false, name = null) => {
-    const adminRole = isAdmin && isAdminNumber(phone);
-    return {
-      name: name || (adminRole ? 'Admin' : 'User ' + phone.slice(-4)),
-      phone,
-      role: adminRole ? 'admin' : 'user',
-    };
+    // Dev visibility
+    // eslint-disable-next-line no-console
+    console.log(`🔥 OTP for ${ADMIN_PHONES.has(phone) ? 'admin' : 'user'} ${phone}: ${code}`);
+    return true;
   };
 
-  const login = (profile) => { setUser(profile); setAuth(true); };
-  const logout = () => { setUser(null); setAuth(false); };
+  const verifyOtp = (phone, input) => {
+    const rec = otpStore.get(phone);
+    if (!rec) return false;
+    if (Date.now() > rec.expiresAt) {
+      otpStore.delete(phone);
+      return false;
+    }
+    const ok = String(input) === rec.code;
+    if (ok) otpStore.delete(phone);
+    return ok;
+  };
 
-  return (
-    <AuthContext.Provider value={{
-      user,
-      isAuthenticated,
-      sendOtp,
-      verifyOtp,
-      checkOrCreateUser,
-      login,
-      logout,
-    }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  // --- User creation/lookup ---
+  const checkOrCreateUser = async (phone, nameIfNew = null) => {
+    const users = await readUsers();
+    let found = users.find(u => u.phone === phone);
+
+    if (!found) {
+      const isAdmin = ADMIN_PHONES.has(phone);
+      found = {
+        phone,
+        name: nameIfNew || (isAdmin ? 'Admin' : `User ${phone.slice(-4)}`),
+        role: isAdmin ? 'admin' : 'user',
+      };
+      users.push(found);
+      await writeUsers(users);
+    }
+    return found;
+  };
+
+  // --- Session controls ---
+  const login = async (profile) => {
+    setUser(profile);
+    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(profile));
+  };
+  const logout = async () => {
+    setUser(null);
+    await AsyncStorage.removeItem(SESSION_KEY);
+  };
+
+  const value = useMemo(() => ({
+    user,
+    isAuthenticated: !!user,
+    sendOtp,
+    verifyOtp,
+    checkOrCreateUser,
+    login,
+    logout,
+  }), [user]);
+
+  if (!booted) return null; // avoid UI flicker
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

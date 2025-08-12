@@ -1,97 +1,228 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// context/CartContext.js
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  isValidElement,
+} from "react";
+import { View, Text } from "react-native";
+import {
+  fetchWishlist,
+  toggleWishlist as apiToggleWishlist,
+} from "../services/wishlistService";
+import { getCustomerSocket } from "../services/socketService";
+import { useAuth } from "../context/AuthContext";
 
 const CartContext = createContext(null);
-const STORAGE_KEY = '@cart_items_v1';
 
 export function CartProvider({ children }) {
-  const [items, setItems] = useState([]); // [{ product, qty }]
-  const [loading, setLoading] = useState(true);
+  const { customer } = useAuth?.() || {};
+  const customerId = customer?.id || customer?._id || "demo_cust_1";
 
-  // Load once
+  const [cart, setCart] = useState([]); // [{ product, qty }]
+  const [wishlist, setWishlist] = useState({ ids: [], items: [], count: 0 });
+  const [loadingWishlist, setLoadingWishlist] = useState(false);
+
+  // ---- Wishlist loading ----
+  const loadWishlist = useCallback(async () => {
+    if (!customerId) return;
+    try {
+      setLoadingWishlist(true);
+      const { data } = await fetchWishlist(customerId);
+      setWishlist({
+        ids: data?.ids || [],
+        items: data?.items || [],
+        count: data?.count || 0,
+      });
+    } catch (e) {
+      console.warn("Fetch wishlist error:", e?.message || e);
+      setWishlist({ ids: [], items: [], count: 0 });
+    } finally {
+      setLoadingWishlist(false);
+    }
+  }, [customerId]);
+
   useEffect(() => {
-    (async () => {
-      try {
-        const json = await AsyncStorage.getItem(STORAGE_KEY);
-        if (json) setItems(JSON.parse(json));
-      } catch (e) {
-        console.warn('Load cart error:', e);
-      } finally {
-        setLoading(false);
+    loadWishlist();
+  }, [loadWishlist]);
+
+  useEffect(() => {
+    const s = getCustomerSocket?.(customerId);
+    if (!s) return;
+    const onWL = (payload) => {
+      setWishlist({
+        ids: payload?.ids || [],
+        items: payload?.items || [],
+        count: payload?.count || 0,
+      });
+    };
+    s.on("wishlist:update", onWL);
+    return () => s.off("wishlist:update", onWL);
+  }, [customerId]);
+
+  // ---- Cart helpers ----
+  const addToCart = useCallback((product, qty = 1) => {
+    if (!product) return;
+
+    // Generate a safe unique productId
+    const productId =
+      product.id ||
+      product._id ||
+      product.sku || // if your backend sends SKU
+      product.code ||
+      `${product.title || "product"}_${Math.random()
+        .toString(36)
+        .substr(2, 9)}`;
+
+    setCart((prev) => {
+      const idx = prev.findIndex(
+        (x) =>
+          (x.product?.id ||
+            x.product?._id ||
+            x.product?.sku ||
+            x.product?.code) === productId
+      );
+
+      if (idx >= 0) {
+        // Product already in cart → increase qty
+        const next = [...prev];
+        next[idx] = { ...next[idx], qty: next[idx].qty + qty };
+        return next;
       }
-    })();
+
+      // Add new product with guaranteed productId stored inside
+      return [...prev, { product: { ...product, id: productId }, qty }];
+    });
   }, []);
 
-  // Persist on change
-  useEffect(() => {
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(items)).catch(() => {});
-  }, [items]);
+  const removeFromCart = useCallback((productId) => {
+    setCart((prev) =>
+      prev.filter(
+        (x) => x.product?.id !== productId && x.product?._id !== productId
+      )
+    );
+  }, []);
 
-  const addToCart = (product, qty = 1) => {
-    setItems((prev) => {
-      const pid = product.id || product._id;
-      const idx = prev.findIndex((i) => (i.product.id || i.product._id) === pid);
-      if (idx >= 0) {
-        const clone = [...prev];
-        clone[idx] = { ...clone[idx], qty: clone[idx].qty + qty };
-        return clone;
+  const setQty = useCallback((productId, qty) => {
+    setCart((prev) =>
+      prev.map((x) =>
+        x.product?.id === productId || x.product?._id === productId
+          ? { ...x, qty }
+          : x
+      )
+    );
+  }, []);
+
+  const clearCart = useCallback(() => setCart([]), []);
+
+  const totalItems = useMemo(
+    () => cart.reduce((sum, x) => sum + (x.qty || 0), 0),
+    [cart]
+  );
+  const totalPrice = useMemo(
+    () =>
+      cart.reduce(
+        (sum, x) =>
+          sum + Number(x.product?.price ?? 0) * (x.qty || 0),
+        0
+      ),
+    [cart]
+  );
+
+  // ---- Wishlist actions ----
+  const isInWishlist = useCallback(
+    (id) => wishlist.ids.includes(id),
+    [wishlist.ids]
+  );
+
+  const toggleWishlist = useCallback(
+    async (productId) => {
+      setWishlist((prev) => {
+        const set = new Set(prev.ids);
+        if (set.has(productId)) set.delete(productId);
+        else set.add(productId);
+        const ids = Array.from(set);
+        return { ...prev, ids, count: ids.length };
+      });
+      try {
+        await apiToggleWishlist(customerId, productId);
+      } catch (e) {
+        // revert on error
+        setWishlist((prev) => {
+          const set = new Set(prev.ids);
+          if (set.has(productId)) set.delete(productId);
+          else set.add(productId);
+          const ids = Array.from(set);
+          return { ...prev, ids, count: ids.length };
+        });
       }
-      return [...prev, { product, qty }];
-    });
+    },
+    [customerId]
+  );
+
+  const value = useMemo(
+    () => ({
+      // cart
+      items: cart,
+      addToCart,
+      removeFromCart,
+      updateQty: setQty,
+      clearCart,
+      totalItems,
+      totalPrice,
+      syncWithStock: () => {}, // stub until backend integration
+      // wishlist
+      wishlist,
+      loadingWishlist,
+      isInWishlist,
+      toggleWishlist,
+      reloadWishlist: loadWishlist,
+    }),
+    [
+      cart,
+      addToCart,
+      removeFromCart,
+      setQty,
+      clearCart,
+      totalItems,
+      totalPrice,
+      wishlist,
+      loadingWishlist,
+      isInWishlist,
+      toggleWishlist,
+      loadWishlist,
+    ]
+  );
+
+  // Normalize children to avoid raw text warnings under <View>
+  const renderSafeChildren = (node) => {
+    if (isValidElement(node)) return node;
+    if (Array.isArray(node))
+      return node.map((n, i) => (
+        <React.Fragment key={i}>{renderSafeChildren(n)}</React.Fragment>
+      ));
+    if (
+      typeof node === "string" ||
+      typeof node === "number" ||
+      typeof node === "boolean"
+    ) {
+      return <Text>{String(node)}</Text>;
+    }
+    return null;
   };
-
-  const updateQty = (productId, qty) => {
-    setItems((prev) =>
-      prev
-        .map((it) =>
-          (it.product.id || it.product._id) === productId ? { ...it, qty } : it
-        )
-        .filter((it) => it.qty > 0)
-    );
-  };
-
-  const removeFromCart = (productId) => {
-    setItems((prev) => prev.filter((it) => (it.product.id || it.product._id) !== productId));
-  };
-
-  const clearCart = () => setItems([]);
-
-  // Optional: reconcile with backend stock (safe to keep as stub)
-  const syncWithStock = async () => {
-    // If you have an API, fetch latest stock & prices and clamp qty.
-    // Leaving as a no-op so it doesn't break your build.
-    return;
-  };
-
-  const totals = useMemo(() => {
-    const totalItems = items.reduce((s, it) => s + it.qty, 0);
-    const totalPrice = items.reduce(
-      (s, it) => s + Number(it.product.price || 0) * it.qty,
-      0
-    );
-    return { totalItems, totalPrice };
-  }, [items]);
 
   return (
-    <CartContext.Provider
-      value={{
-        items,
-        loading,
-        addToCart,
-        updateQty,
-        removeFromCart,
-        clearCart,
-        syncWithStock,
-        ...totals,
-      }}
-    >
-      {children}
+    <CartContext.Provider value={value}>
+      <View style={{ flex: 1 }}>{renderSafeChildren(children)}</View>
     </CartContext.Provider>
   );
 }
 
 export const useCart = () => {
   const ctx = useContext(CartContext);
-  if (!ctx) throw new Error('useCart must be used within CartProvider');
+  if (!ctx) throw new Error("useCart must be used within CartProvider");
   return ctx;
 };

@@ -1,4 +1,3 @@
-// apps/customer/src/context/ProductsContext.js
 import React, {
   createContext,
   useContext,
@@ -9,7 +8,7 @@ import React, {
 } from "react";
 import { Alert } from "react-native";
 import { get as apiGet, post as apiPost } from "../services/api";
-import { getFeedsSocket } from "../realtime/feedsSocket";
+import { getFeedsSocket } from "../realtime/feedsSocket"; // ← IMPORT (no re-exports here)
 
 const ProductsContext = createContext(null);
 

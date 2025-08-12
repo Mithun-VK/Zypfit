@@ -1,0 +1,49 @@
+# Node / JS
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-lock.yaml
+.wrangler/
+
+# Expo / React Native
+.expo/
+.expo-shared/
+dist/
+web-build/
+*.expo*
+*.keystore
+*.jks
+
+# iOS / Android build
+ios/Pods/
+ios/build/
+android/.gradle/
+android/app/build/
+android/build/
+*.iml
+.idea/
+.gradle/
+
+# Mono-repo app-level caches
+apps/*/node_modules/
+apps/*/android/.gradle/
+apps/*/android/app/build/
+apps/*/ios/Pods/
+apps/*/ios/build/
+
+# Backend
+backend/node_modules/
+uploads/
+
+# Env & local configs
+.env
+*.local
+.env.*
+!.env.example
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp

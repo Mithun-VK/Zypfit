@@ -7,7 +7,7 @@ import React, {
   useEffect,
   useCallback
 } from 'react';
-import api from '../utils/api';   // your shared axios instance
+import api from '../services/api';   // your shared axios instance
 
 console.log('⛓ API baseURL is', api.defaults.baseURL);  // ← log here
 

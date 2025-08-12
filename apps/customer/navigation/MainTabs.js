@@ -1,46 +1,37 @@
+// navigation/MainTabs.js
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Ionicons } from '@expo/vector-icons';
+
 import HomeStack from './HomeStack';
 import SearchStack from './SearchStack';
 import CategoriesStack from './CategoriesStack';
 import CartScreen from '../screens/CartScreen';
-import UploadsScreen from '../screens/AdminPanelScreen';
+import AdminPanelScreen from '../screens/AdminPanelScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import { Ionicons } from '@expo/vector-icons';
 
 const Tab = createBottomTabNavigator();
+
+const iconFor = (routeName) => {
+  switch (routeName) {
+    case 'Home': return 'home';
+    case 'Search': return 'search';
+    case 'Categories': return 'grid-outline';
+    case 'Cart': return 'cart-outline';
+    case 'Uploads': return 'add-circle-outline';
+    case 'Profile': return 'person-outline';
+    default: return 'ellipse-outline';
+  }
+};
 
 export default function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarIcon: ({ color, size }) => {
-          let name;
-          switch (route.name) {
-            case 'Home':
-              name = 'home';
-              break;
-            case 'Search':
-              name = 'search';
-              break;
-            case 'Categories':
-              name = 'grid-outline';
-              break;
-            case 'Cart':
-              name = 'cart-outline';
-              break;
-            case 'Uploads':
-              name = 'add-circle-outline';
-              break;
-            case 'Profile':
-              name = 'person-outline';
-              break;
-            default:
-              name = 'ellipse-outline';
-          }
-          return <Ionicons name={name} size={size} color={color} />;
-        },
+        tabBarIcon: ({ color, size }) => (
+          <Ionicons name={iconFor(route.name)} size={size} color={color} />
+        ),
         tabBarActiveTintColor: '#E94560',
         tabBarInactiveTintColor: 'gray',
         tabBarStyle: {
@@ -56,7 +47,7 @@ export default function MainTabs() {
       <Tab.Screen name="Search" component={SearchStack} />
       <Tab.Screen name="Categories" component={CategoriesStack} />
       <Tab.Screen name="Cart" component={CartScreen} />
-      <Tab.Screen name="Uploads" component={UploadsScreen} />
+      <Tab.Screen name="Uploads" component={AdminPanelScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
   );
